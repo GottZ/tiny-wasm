@@ -6,8 +6,9 @@ usage() {
     cat <<'EOF'
 Usage: ./build.sh [--help]
 
-Compiles upstream/TINY.C (unchanged) together with shim/shim.c to WebAssembly,
-writes the site to dist/ and installs it to $DEPLOY_DIR.
+Compiles upstream/dos/TINY.C (unchanged) together with shim/shim.c to WebAssembly,
+writes the site to dist/ and installs it to $DEPLOY_DIR. Upstream's LICENSE and
+DATA_LICENSES.md go along as tiny-license.txt and tiny-data-licenses.txt.
 
 Environment:
   BUILD_ONLY=1     build dist/ only, do not install
@@ -29,7 +30,7 @@ case "${1:-}" in
 esac
 
 UPSTREAM_URL=https://github.com/WollyMonjac/Tiny-2.1
-UPSTREAM_COMMIT=1d5cf54677addf188a090ca1c91acb3d02989a1d
+UPSTREAM_COMMIT=49348445661ffc9106f243afb4eafe499a51e286
 EMSDK_IMAGE=${EMSDK_IMAGE:-emscripten/emsdk:6.0.13}
 DEPLOY_DIR=${DEPLOY_DIR:-/var/www/gottz.tiny}
 FONT=${FONT:-/usr/share/kbd/consolefonts/default8x16.psfu.gz}
@@ -43,6 +44,7 @@ fi
 have=$(git -C upstream rev-parse HEAD)
 if [ "$have" != "$UPSTREAM_COMMIT" ]; then
     echo "upstream/ is at $have, expected $UPSTREAM_COMMIT" >&2
+    echo "to take the pinned commit: git -C upstream fetch && git -C upstream checkout $UPSTREAM_COMMIT" >&2
     exit 1
 fi
 if [ -n "$(git -C upstream status --porcelain)" ]; then
@@ -57,10 +59,10 @@ mkdir -p dist build
 # so shim.c can set up the screen first and report the exit afterwards.
 docker run --rm -v "$PWD":/src -w /src "$EMSDK_IMAGE" sh -euc '
     # -x c: the upper-case .C extension would otherwise mean C++
-    emcc -O2 -c -x c -Ishim -D__TURBOC__=0x0200 -Dmain=tiny_main -o build/tiny.o upstream/TINY.C
+    emcc -O2 -c -x c -Ishim -D__TURBOC__=0x0200 -Dmain=tiny_main -o build/tiny.o upstream/dos/TINY.C
     emcc -O2 -c -Ishim -Wall -Wextra -o build/shim.o shim/shim.c
     emcc -O2 build/tiny.o build/shim.o -o dist/tiny.js \
-        --embed-file upstream/TINY.BIN@/TINY.BIN \
+        --embed-file upstream/dos/TINY.BIN@/TINY.BIN \
         -sASYNCIFY -sASYNCIFY_STACK_SIZE=16384 \
         -sMODULARIZE -sEXPORT_NAME=createTiny -sENVIRONMENT=web \
         -sINVOKE_RUN=0 -sEXIT_RUNTIME=1 \
@@ -72,8 +74,13 @@ docker run --rm -v "$PWD":/src -w /src "$EMSDK_IMAGE" sh -euc '
 python3 tools/mkfont.py "$FONT" > dist/font.js
 cp web/index.html web/style.css web/app.js web/favicon.svg dist/
 git -C upstream rev-parse HEAD > dist/UPSTREAM_COMMIT
+# TINY 2.1 is MIT (copyright notice and license text travel with every copy);
+# its network also carries the data notice from DATA_LICENSES.md.
+cp upstream/LICENSE dist/tiny-license.txt
+cp upstream/DATA_LICENSES.md dist/tiny-data-licenses.txt
 
-for f in index.html style.css app.js favicon.svg font.js tiny.js tiny.wasm; do
+for f in index.html style.css app.js favicon.svg font.js tiny.js tiny.wasm \
+         tiny-license.txt tiny-data-licenses.txt; do
     [ -s "dist/$f" ] || { echo "missing dist/$f" >&2; exit 1; }
 done
 ls -l dist

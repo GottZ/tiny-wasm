@@ -157,6 +157,18 @@ button:hover, button:focus-visible {
 .about kbd, .about code { color: var(--ink); font: inherit; }
 .about kbd { white-space: nowrap; }
 
+.credits {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.credits p { margin: 0 0 8px; max-width: 80ch; overflow-wrap: anywhere; }
+.credits a { color: var(--cyan); }
+.credits code { color: var(--ink); font: inherit; }
+
 @media (prefers-reduced-motion: reduce) {
   .caret { animation: none; }
 }
